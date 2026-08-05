@@ -1,11 +1,30 @@
-# NoReroll · 让 AI 图生视频「一次过」的提示词工程
-
-> 同一个提示词，生成 3 次废 2 次？NoReroll 把「抽卡」拆成可复现的根因，给出写进提示词就能压掉方差的写法。
-> **题材无关** —— 科普、带货、故事、数据讲解都能用。
+<p align="center">
+  <img src="./assets/hero.svg" alt="NoReroll — 让 AI 图生视频一次过" width="100%" />
+</p>
 
 <p align="center">
-  <b>👉 这是引流页。完整方法包（Claude Skill + 招牌 playbook + 模板 + 演示例）为付费正品。</b><br>
-  <b>购买后按 <a href="#-如何购买">如何购买</a> 交付。</b>
+  <img src="https://img.shields.io/badge/提示词工程-Prompt_Engineering-ff5a4d?style=flat-square" alt="Prompt Engineering" />
+  <img src="https://img.shields.io/badge/图生视频-Runway·Kling·即梦·Vidu·Omni-1f2430?style=flat-square" alt="Image to Video" />
+  <img src="https://img.shields.io/badge/交付-Claude_Skill-4be3b0?style=flat-square" alt="Claude Skill" />
+  <img src="https://img.shields.io/badge/授权-Commercial-8a93a3?style=flat-square" alt="Commercial License" />
+  <img src="https://img.shields.io/badge/version-v0.1-1f2430?style=flat-square" alt="v0.1" />
+</p>
+
+<p align="center">
+  <b>同一个提示词，生成 3 次废 2 次？</b><br/>
+  NoReroll 把「抽卡」拆成可复现的根因，给出写进提示词就能压掉方差的写法。<b>题材无关</b>。
+</p>
+
+<p align="center">
+  <a href="https://fzxlyd.github.io/NoReroll/"><b>🔗 在线预览完整介绍页</b></a>
+  &nbsp;·&nbsp;
+  <a href="#-如何购买"><b>💰 获取完整方法包</b></a>
+  &nbsp;·&nbsp;
+  <a href="#-免费样例先看一条根因"><b>🆓 先看一条免费根因</b></a>
+</p>
+
+<p align="center">
+  <sub>这是引流页。完整方法包（Claude Skill + 招牌 playbook + 模板 + 演示例）为付费正品。</sub>
 </p>
 
 ---
@@ -16,10 +35,12 @@
 
 **同一个提示词，生成 3 次有 2 次是废的。**
 
-- 部件糊成一团、2D 不 2D 3D 不 3D；
-- 数量对不上，三块牌滑着滑着冒出第四块；
-- 画面里凭空烧出乱码字，还经常是错字；
-- 风格从这一秒到下一秒说变就变，24 个镜头拼不成一条片。
+|  | 抽卡病象 |
+|---|---|
+| 🌀 | 部件糊成一团、2D 不 2D 3D 不 3D |
+| 🔢 | 数量对不上，三块牌滑着滑着冒出第四块 |
+| 🔤 | 画面里凭空烧出乱码字，还经常是错字 |
+| 🎨 | 风格从这一秒到下一秒说变就变，24 个镜头拼不成一条片 |
 
 你只能一遍遍重抽。**额度、时间、耐心，全烧在「抽卡」上。**
 
@@ -37,7 +58,7 @@
 | # | 根因（抽卡从哪来） |
 |---|---|
 | ① | 可数的相同件「同时各自大位移 + 还要求守恒」 |
-| ② | 为凑部件数往验收里塞假运动件（附单主体铁律 / 刚体归一 / 粒子件同治） |
+| ② | 为凑部件数往验收里塞假运动件（单主体铁律 / 刚体归一 / 粒子件同治） |
 | ③ | 起始帧已把某物摆在终点位、视频又叫它「入场」 |
 | ④ | 同形件逐个入场 → 数量漂到 N+1 |
 | ⑤ | 画面留「空白带 / 空白签」→ 模型往里烧幻觉字 |
@@ -67,13 +88,15 @@ noreroll-prompt-kit/
 - **直接可用的 Claude Skill**：丢进 Skills 目录，给一句选题，它按五步流水线产出「选题 → 旁白 → 分镜 → 参考图提示词 → 图生视频提示词」，每步都套 anti-gacha 纪律。
 - **也可脱离 Claude 用**：把 `SKILL.md` + playbook 喂给任何长上下文模型，或当人肉 checklist 对照着写。
 
+> 想看交付长什么样？[`examples/sample-shape.md`](./examples/sample-shape.md) 展示了付费包每镜提示词的结构（非完整内容）。
+
 ---
 
 ## 适合谁 / 不适合谁
 
-**适合**：用图生视频工具做解说片 / 口播片 / 带货片 / 数据讲解的创作者；用 Claude / GPT 生成提示词但产出稳定性差的人；想把「一个人 + AI」的短视频产线跑得可复现、而不是每天靠运气的人。
+**✅ 适合**：用图生视频工具做解说片 / 口播片 / 带货片 / 数据讲解的创作者；用 Claude / GPT 生成提示词但产出稳定性差的人；想把「一个人 + AI」的短视频产线跑得可复现、而不是每天靠运气的人。
 
-**不适合**：只做纯真人实拍、不碰 AI 生成的；只追求单张唯美大片、不在乎「连续 24 镜风格一致」的。
+**❌ 不适合**：只做纯真人实拍、不碰 AI 生成的；只追求单张唯美大片、不在乎「连续 24 镜风格一致」的。
 
 ---
 

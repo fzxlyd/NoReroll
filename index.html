@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NoReroll — 让 AI 图生视频「一次过」</title>
+<meta name="description" content="同一个提示词，生成 3 次废 2 次？NoReroll 把「抽卡」拆成 7 条可复现的根因，给出写进提示词就能压掉方差的写法。题材无关。" />
+<meta property="og:title" content="NoReroll — 让 AI 图生视频「一次过」" />
+<meta property="og:description" content="把「抽卡」拆成可复现的根因，写进提示词就能压掉方差。" />
+<meta property="og:type" content="website" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:            oklch(14% 0.012 264);
+    --bg-2:          oklch(17% 0.015 264);
+    --surface:       oklch(20% 0.017 264);
+    --surface-hi:    oklch(24% 0.02 264);
+    --line:          oklch(30% 0.02 264);
+    --text:          oklch(96% 0.005 264);
+    --muted:         oklch(70% 0.015 264);
+    --faint:         oklch(55% 0.015 264);
+
+    --reroll:        oklch(66% 0.2 25);      /* 抽卡红 · 废 */
+    --reroll-soft:   oklch(66% 0.2 25 / .14);
+    --pass:          oklch(80% 0.15 165);    /* 一次过 · 绿 */
+    --pass-soft:     oklch(80% 0.15 165 / .12);
+    --amber:         oklch(82% 0.13 75);
+
+    --display: "Space Grotesk", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --body: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+    --text-hero: clamp(2.6rem, 1.2rem + 6vw, 6.2rem);
+    --text-h2:   clamp(1.7rem, 1.1rem + 2.4vw, 3rem);
+    --space-sec: clamp(4.5rem, 3rem + 6vw, 9rem);
+
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* atmosphere */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(60vw 50vw at 78% -8%, oklch(66% 0.2 25 / .10), transparent 60%),
+      radial-gradient(50vw 45vw at 8% 12%, oklch(80% 0.15 165 / .07), transparent 55%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: "";
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: .5;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1.2rem, 4vw, 3rem); position: relative; z-index: 1; }
+
+  a { color: inherit; text-decoration: none; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: .8rem; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--faint);
+    display: inline-flex; align-items: center; gap: .6rem;
+  }
+  .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--reroll); }
+
+  /* ---------- NAV ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: oklch(14% 0.012 264 / .72);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+  .brand { font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; display: flex; align-items: center; gap: .5rem; }
+  .brand .dot { color: var(--reroll); }
+  .nav-links { display: flex; gap: 1.6rem; font-size: .92rem; color: var(--muted); }
+  .nav-links a { transition: color .2s var(--ease); }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    font-size: .88rem; padding: .5rem 1rem; border-radius: 999px;
+    background: var(--text); color: var(--bg); font-weight: 600;
+    transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+  }
+  .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 24px oklch(0% 0 0 / .4); }
+  @media (max-width: 720px) { .nav-links { display: none; } }
+
+  /* ---------- HERO ---------- */
+  .hero { padding: clamp(4rem, 3rem + 6vw, 8rem) 0 var(--space-sec); }
+  .hero h1 {
+    font-family: var(--display); font-weight: 700;
+    font-size: var(--text-hero); line-height: .98; letter-spacing: -.03em;
+    margin: 1.6rem 0 0;
+  }
+  .hero h1 .strike { position: relative; color: var(--muted); white-space: nowrap; }
+  .hero h1 .strike::after {
+    content: ""; position: absolute; left: -2%; right: -2%; top: 52%; height: .12em;
+    background: var(--reroll); transform: scaleX(0); transform-origin: left;
+    animation: strike 1s var(--ease) .5s forwards;
+  }
+  @keyframes strike { to { transform: scaleX(1); } }
+  .hero h1 .go { color: var(--pass); }
+  .hero .lede {
+    max-width: 46ch; margin: 1.8rem 0 0; font-size: clamp(1.05rem, 1rem + .4vw, 1.3rem);
+    color: var(--muted);
+  }
+  .hero .lede b { color: var(--text); font-weight: 600; }
+
+  .cta-row { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 2.4rem; }
+  .btn {
+    display: inline-flex; align-items: center; gap: .55rem;
+    padding: .85rem 1.5rem; border-radius: 999px; font-weight: 600; font-size: .98rem;
+    transition: transform .2s var(--ease), box-shadow .25s var(--ease), background .2s var(--ease);
+  }
+  .btn-primary { background: var(--reroll); color: oklch(18% 0.02 25); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 30px oklch(66% 0.2 25 / .35); }
+  .btn-ghost { border: 1px solid var(--line); color: var(--text); background: var(--surface); }
+  .btn-ghost:hover { border-color: var(--muted); transform: translateY(-2px); }
+
+  /* stat strip */
+  .strip { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 3.4rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--line); }
+  .strip .cell { flex: 1 1 160px; background: var(--bg-2); padding: 1.3rem 1.4rem; }
+  .strip .num { font-family: var(--display); font-weight: 700; font-size: 1.9rem; letter-spacing: -.02em; }
+  .strip .num.red { color: var(--reroll); }
+  .strip .num.green { color: var(--pass); }
+  .strip .lbl { font-size: .82rem; color: var(--faint); margin-top: .2rem; }
+
+  /* ---------- SECTION shell ---------- */
+  section { padding: var(--space-sec) 0; }
+  .sec-head { max-width: 60ch; }
+  .sec-head h2 { font-family: var(--display); font-weight: 700; font-size: var(--text-h2); line-height: 1.05; letter-spacing: -.02em; margin: 1rem 0 0; }
+  .sec-head p { color: var(--muted); margin-top: 1rem; font-size: 1.05rem; }
+
+  /* pain list */
+  .pain { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 1px; margin-top: 2.6rem; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .pain li { list-style: none; background: var(--bg-2); padding: 1.5rem; }
+  .pain .x { color: var(--reroll); font-family: var(--mono); font-weight: 700; }
+  .pain b { display: block; margin: .5rem 0 .3rem; font-size: 1.05rem; }
+  .pain span { color: var(--faint); font-size: .92rem; }
+
+  /* mantra */
+  .mantra { margin-top: 2.6rem; border-left: 3px solid var(--pass); padding: .4rem 0 .4rem 1.6rem; }
+  .mantra p { font-family: var(--display); font-size: clamp(1.2rem, 1rem + 1vw, 1.7rem); font-weight: 500; line-height: 1.35; letter-spacing: -.01em; }
+  .mantra p em { color: var(--pass); font-style: normal; }
+  .mantra .fine { font-family: var(--body); font-size: .98rem; color: var(--muted); margin-top: .8rem; font-weight: 400; }
+
+  /* root cause bento */
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; margin-top: 2.8rem; }
+  .cause { grid-column: span 4; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; position: relative; transition: transform .25s var(--ease), border-color .25s var(--ease), background .25s var(--ease); }
+  .cause:hover { transform: translateY(-4px); border-color: var(--faint); background: var(--surface-hi); }
+  .cause .no { font-family: var(--display); font-weight: 700; font-size: 1.1rem; color: var(--reroll); }
+  .cause p { margin-top: .7rem; font-size: .96rem; color: var(--muted); line-height: 1.5; }
+  .cause.free { grid-column: span 12; background: linear-gradient(135deg, var(--pass-soft), transparent 60%), var(--surface); border-color: oklch(80% 0.15 165 / .4); }
+  .cause.free .tag { position: absolute; top: 1.2rem; right: 1.3rem; font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--pass); border: 1px solid oklch(80% 0.15 165 / .4); padding: .25rem .6rem; border-radius: 999px; }
+  .cause.free .no { color: var(--pass); font-size: 1.3rem; }
+  .cause.free h3 { font-family: var(--display); font-size: 1.25rem; margin-top: .5rem; letter-spacing: -.01em; }
+  .cause.free .body { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+  .cause.free .body p { color: var(--muted); font-size: .95rem; }
+  .cause.free .body b { color: var(--text); }
+  .cause.free .fix { background: oklch(14% 0.012 264 / .5); border-radius: 12px; padding: 1rem 1.1rem; }
+  .cause.free .fix .k { font-family: var(--mono); font-size: .78rem; color: var(--pass); letter-spacing: .08em; }
+  @media (max-width: 860px) { .cause { grid-column: span 6; } .cause.free .body { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .cause { grid-column: span 12; } }
+
+  .locked-note { margin-top: 1.6rem; font-size: .92rem; color: var(--faint); display: flex; align-items: center; gap: .5rem; }
+  .locked-note::before { content: "🔒"; }
+
+  /* package */
+  .pkg { display: grid; grid-template-columns: 1.1fr .9fr; gap: 2rem; margin-top: 2.8rem; align-items: start; }
+  @media (max-width: 820px) { .pkg { grid-template-columns: 1fr; } }
+  .tree { background: oklch(11% 0.01 264); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.4rem 1.6rem; font-family: var(--mono); font-size: .86rem; line-height: 1.85; color: var(--muted); overflow-x: auto; }
+  .tree .f { color: var(--text); }
+  .tree .star { color: var(--amber); }
+  .tree .c { color: var(--faint); }
+  .pkg-points li { list-style: none; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .pkg-points li:last-child { border-bottom: 0; }
+  .pkg-points b { display: block; margin-bottom: .3rem; }
+  .pkg-points span { color: var(--muted); font-size: .94rem; }
+
+  /* fit */
+  .fit { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 2.8rem; }
+  @media (max-width: 680px) { .fit { grid-template-columns: 1fr; } }
+  .fit-card { border-radius: var(--radius); padding: 1.6rem; border: 1px solid var(--line); }
+  .fit-card.yes { background: var(--pass-soft); border-color: oklch(80% 0.15 165 / .35); }
+  .fit-card.no { background: var(--reroll-soft); border-color: oklch(66% 0.2 25 / .3); }
+  .fit-card h4 { font-family: var(--display); font-size: 1.15rem; margin-bottom: .9rem; }
+  .fit-card.yes h4 { color: var(--pass); }
+  .fit-card.no h4 { color: var(--reroll); }
+  .fit-card li { list-style: none; padding: .4rem 0; color: var(--muted); font-size: .95rem; padding-left: 1.5rem; position: relative; }
+  .fit-card.yes li::before { content: "✓"; position: absolute; left: 0; color: var(--pass); font-weight: 700; }
+  .fit-card.no li::before { content: "✕"; position: absolute; left: 0; color: var(--reroll); font-weight: 700; }
+
+  /* buy */
+  .buy { text-align: center; }
+  .buy-card { max-width: 640px; margin: 2.6rem auto 0; background: linear-gradient(160deg, var(--surface-hi), var(--surface)); border: 1px solid var(--line); border-radius: 22px; padding: clamp(2rem, 1.5rem + 3vw, 3.4rem); }
+  .buy-card .price { font-family: var(--display); font-weight: 700; font-size: clamp(2.4rem, 1.5rem + 4vw, 3.6rem); letter-spacing: -.02em; }
+  .buy-card .price small { font-size: 1rem; color: var(--faint); font-weight: 400; }
+  .buy-card .plist { display: inline-flex; flex-direction: column; gap: .5rem; margin: 1.6rem 0 2rem; text-align: left; }
+  .buy-card .plist li { list-style: none; color: var(--muted); font-size: .96rem; padding-left: 1.6rem; position: relative; }
+  .buy-card .plist li::before { content: "→"; position: absolute; left: 0; color: var(--pass); }
+  .buy-note { font-size: .86rem; color: var(--faint); margin-top: 1.4rem; }
+
+  /* footer */
+  footer { border-top: 1px solid var(--line); padding: 3rem 0; margin-top: var(--space-sec); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: space-between; align-items: center; }
+  footer .lic { max-width: 60ch; color: var(--faint); font-size: .88rem; line-height: 1.6; }
+  footer .lic b { color: var(--muted); }
+  footer .brand { opacity: .8; }
+
+  /* reveal on scroll — progressive enhancement: only hides when JS is present */
+  .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+  .js .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+    .hero h1 .strike::after { transform: scaleX(1); }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add("js");</script>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">No<span class="dot">·</span>Reroll</a>
+    <div class="nav-links">
+      <a href="#why">怎么解决</a>
+      <a href="#causes">7 条根因</a>
+      <a href="#sample">免费样例</a>
+      <a href="#package">完整包</a>
+    </div>
+    <a class="nav-cta" href="#buy">获取完整包</a>
+  </div>
+</nav>
+
+<header id="top" class="hero">
+  <div class="wrap">
+    <span class="eyebrow reveal">提示词工程 · 图生视频 · 题材无关</span>
+    <h1 class="reveal">
+      别再<span class="strike">抽卡</span><br />让它<span class="go">一次过</span>。
+    </h1>
+    <p class="lede reveal">
+      同一个提示词，生成 3 次废 2 次？NoReroll 把「抽卡」拆成
+      <b>可复现的根因</b>，给出写进提示词就能<b>压掉方差</b>的写法。
+      Runway / Kling / 即梦 / Vidu / Omni 都能用。
+    </p>
+    <div class="cta-row reveal">
+      <a class="btn btn-primary" href="#sample">看一条免费根因 →</a>
+      <a class="btn btn-ghost" href="#buy">获取完整方法包</a>
+    </div>
+
+    <div class="strip reveal">
+      <div class="cell"><div class="num red">3 次 / 2 废</div><div class="lbl">没纪律时的典型命中</div></div>
+      <div class="cell"><div class="num">7</div><div class="lbl">条可复现的抽卡根因</div></div>
+      <div class="cell"><div class="num">5</div><div class="lbl">步选题→视频流水线</div></div>
+      <div class="cell"><div class="num green">1</div><div class="lbl">份直接可用的 Claude Skill</div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- PAIN -->
+  <section id="pain">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">你是不是也在烧这个钱</span>
+        <h2>最磨人的不是「想不出画面」，是同一个提示词，一半是废的。</h2>
+        <p>额度、时间、耐心，全烧在「抽卡」上。</p>
+      </div>
+      <ul class="pain">
+        <li class="reveal"><span class="x">01</span><b>部件糊成一团</b><span>2D 不 2D、3D 不 3D，主体崩坏。</span></li>
+        <li class="reveal"><span class="x">02</span><b>数量对不上</b><span>三块牌滑着滑着冒出第四块。</span></li>
+        <li class="reveal"><span class="x">03</span><b>凭空烧出乱码字</b><span>画面里长出错字，还经常是错的。</span></li>
+        <li class="reveal"><span class="x">04</span><b>风格说变就变</b><span>这一秒到下一秒垮掉，24 镜拼不成片。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- WHY -->
+  <section id="why">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">NoReroll 怎么解决</span>
+        <h2>核心不是「更玄的咒语」，是工程纪律。</h2>
+      </div>
+      <div class="mantra reveal">
+        <p>图生视频模型不怕「动」，怕<em>「多个东西同时各自动、还互相有约束」</em>。</p>
+        <p class="fine">方差来自自由度太多 + 指令自相矛盾。压方差 = 砍自由度 + 消矛盾。招牌资产是一份<b>抽卡根因目录</b>——把「为什么抽卡」拆成 7 条可复现的根因，每条配一段能直接抄进提示词的修法。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAUSES -->
+  <section id="causes">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">招牌资产 · 抽卡根因目录</span>
+        <h2>7 条根因，逐条焊死在提示词里。</h2>
+        <p>不是靠运气重抽，是把「抽卡从哪来」一条条堵上。</p>
+      </div>
+      <div class="bento">
+        <div class="cause reveal"><span class="no">①</span><p>可数的相同件「同时各自大位移 + 还要求守恒」。</p></div>
+        <div class="cause reveal"><span class="no">②</span><p>为凑部件数往验收里塞假运动件（单主体铁律 / 刚体归一 / 粒子件同治）。</p></div>
+        <div class="cause reveal"><span class="no">③</span><p>起始帧已把某物摆在终点位、视频又叫它「入场」。</p></div>
+        <div class="cause reveal"><span class="no">④</span><p>同形件逐个入场 → 数量漂到 N+1。</p></div>
+        <div class="cause reveal"><span class="no">⑤</span><p>画面留「空白带 / 空白签」→ 模型往里烧幻觉字。</p></div>
+        <div class="cause reveal"><span class="no">⑥</span><p>修「数量 / 文字」时顺手击穿了风格锁。</p></div>
+        <div class="cause reveal"><span class="no">⑦</span><p>背景里的小字 / 小 logo → 图生视频几乎必被重绘成错字。</p></div>
+      </div>
+      <p class="locked-note reveal">完整目录 + 逐条修法在付费包 <code>anti-gacha-playbook.md</code>。下面先放出根因①，让你判断值不值。</p>
+    </div>
+  </section>
+
+  <!-- SAMPLE -->
+  <section id="sample">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">🆓 免费样例</span>
+        <h2>先白拿一条根因。</h2>
+      </div>
+      <div class="bento">
+        <div class="cause free reveal">
+          <span class="tag">免费 · 根因 ①</span>
+          <span class="no">①</span>
+          <h3>可数的相同件「同时各自大位移 + 还要求守恒」</h3>
+          <div class="body">
+            <div>
+              <p><b>病象：</b>几颗一样的枣 / 几个一样的球 / 几块一样的牌，你写「数量不变」又写「各自滚动排队」。模型对「N 个可数相同件各自独立大位移、同时数量还守恒」控制力极差，只能靠运气 → 抽卡（数量漂成 N±1、或糊成一团）。</p>
+              <p style="margin-top:1rem"><b>判据：</b>先分清两类部件——<b>不同物体</b>（碗 / 手 / 一颗枣）可以同时动，稳；<b>可数的相同件</b>（几颗散枣、几个球、几块同形牌）<b>必须二选一</b>。</p>
+            </div>
+            <div class="fix">
+              <p class="k">修法 · 二选一 · 写死进提示词</p>
+              <p style="margin-top:.7rem"><b>(a) 冻成静物</b><br>一颗都不许动 / 增减，当背景死道具钉原位。</p>
+              <p style="margin-top:.9rem"><b>(b) 错峰接力</b><br>一个接一个进，<b>同一刻只允许一件在动</b>，前一件落位回弹后下一件才动。</p>
+              <p style="margin-top:.9rem" class="k">绝对禁止</p>
+              <p style="margin-top:.4rem;font-size:.9rem">① N 个相同件同时各自动；② 同句写「守恒」+「各自滚动」；③ 用「各位移」这种能被读成「同时各自」的字眼——改写成「依次 / 错峰 / 同刻只一件在动」。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="locked-note reveal">这一条能救多少次抽卡，你自己心里有数。完整 7 条 + 模板 + 五步流水线 + 演示例在付费包。</p>
+    </div>
+  </section>
+
+  <!-- PACKAGE -->
+  <section id="package">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">📦 完整包里有什么</span>
+        <h2>一份直接可用的 Claude Skill，也能脱离 Claude 当 checklist 用。</h2>
+      </div>
+      <div class="pkg">
+        <pre class="tree reveal">noreroll-prompt-kit/
+├── <span class="f">SKILL.md</span>                     <span class="c">← Claude Skill 入口：五步流水线 + 交付契约</span>
+├── references/
+│   ├── <span class="f">pipeline.md</span>              <span class="c">← 从选题到视频的五步流水线</span>
+│   ├── <span class="star">anti-gacha-playbook.md</span>   <span class="c">★ 招牌：7 条根因 + 逐条修法</span>
+│   ├── <span class="f">motion-discipline.md</span>     <span class="c">← 运动分层：一个主动作 + 冻死其余</span>
+│   ├── <span class="f">prompt-templates.md</span>      <span class="c">← 参考图 / 图生视频 提示词模板</span>
+│   └── <span class="f">in-image-text.md</span>         <span class="c">← 画面文字怎么放才不烧乱码</span>
+├── examples/
+│   └── <span class="f">worked-example.md</span>        <span class="c">← 一个完整镜头的提示词包演示</span>
+└── <span class="f">LICENSE</span>                      <span class="c">← 商用授权条款</span></pre>
+        <ul class="pkg-points">
+          <li class="reveal"><b>丢进 Skills 目录即用</b><span>给一句选题，它按五步流水线产出「选题 → 旁白 → 分镜 → 参考图提示词 → 图生视频提示词」，每步都套 anti-gacha 纪律。</span></li>
+          <li class="reveal"><b>也能脱离 Claude 用</b><span>把 SKILL.md + playbook 喂给任何长上下文模型，或当人肉 checklist 对照着写。</span></li>
+          <li class="reveal"><b>题材无关</b><span>科普、带货、故事、数据讲解都能套同一套根因 checklist。</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIT -->
+  <section id="fit">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">适合谁 / 不适合谁</span>
+        <h2>它降低方差，不消除随机性。</h2>
+      </div>
+      <div class="fit">
+        <div class="fit-card yes reveal">
+          <h4>适合</h4>
+          <ul>
+            <li>用图生视频做解说 / 口播 / 带货 / 数据讲解的创作者</li>
+            <li>用 Claude / GPT 生成提示词但产出稳定性差的人</li>
+            <li>想把「一个人 + AI」的短视频产线跑得可复现的人</li>
+          </ul>
+        </div>
+        <div class="fit-card no reveal">
+          <h4>不适合</h4>
+          <ul>
+            <li>只做纯真人实拍、不碰 AI 生成的</li>
+            <li>只追求单张唯美大片、不在乎「连续 24 镜风格一致」的</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUY -->
+  <section id="buy" class="buy">
+    <div class="wrap">
+      <div class="sec-head reveal" style="margin:0 auto;">
+        <span class="eyebrow" style="justify-content:center;">💰 获取完整包</span>
+        <h2>付款后邀请进私有正品仓库。</h2>
+      </div>
+      <div class="buy-card reveal">
+        <div class="price">¥XX <small>/ 一次买断</small></div>
+        <ul class="plist">
+          <li>完整 7 条抽卡根因 + 逐条修法 playbook</li>
+          <li>五步选题→视频流水线</li>
+          <li>参考图 / 图生视频 提示词模板</li>
+          <li>一个完整镜头的提示词包演示</li>
+          <li>商用授权：成品可自由商用</li>
+        </ul>
+        <div class="cta-row" style="justify-content:center;">
+          <a class="btn btn-primary" href="#" data-buy>前往购买 / 咨询</a>
+        </div>
+        <p class="buy-note">交付方式：付款后把你的 GitHub 用户名发来 → 邀请进私有正品仓库 <code>noreroll-prompt-kit</code>（或直接发打包 zip）。<br><em>把上面的 ¥XX 和购买链接替换成你自己的价格与收款渠道。</em></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="lic">
+      <a class="brand" href="#top">No<span class="dot" style="color:var(--reroll)">·</span>Reroll</a>
+      <p style="margin-top:1rem"><b>成品可卖，方法论本身不可再分发。</b> 购买者可用它生成提示词、制作并售卖由此产出的成品（图 / 视频 / 解说片），成品归你、可自由商用；不得转售、转授权、二次打包本方法论本身，不得公开发布正品全文。</p>
+    </div>
+    <div style="color:var(--faint);font-size:.85rem;text-align:right">
+      商用授权产品 · 非 MIT<br>v0.1 · 2026
+    </div>
+  </div>
+</footer>
+
+<script>
+  // scroll reveal — IntersectionObserver, no layout thrash
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".reveal").forEach((el, i) => {
+    el.style.transitionDelay = (Math.min(i % 4, 3) * 60) + "ms";
+    io.observe(el);
+  });
+</script>
+</body>
+</html>
